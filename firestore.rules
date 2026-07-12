@@ -1,0 +1,41 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // One document per game room, keyed by its alphanumeric room code.
+    match /rooms/{roomCode} {
+
+      // Any signed-in (anonymous is fine) client can read room state.
+      allow read: if request.auth != null;
+
+      // Anyone signed in can create a new room (host action).
+      allow create: if request.auth != null;
+
+      // Updates are allowed if:
+      //  - you're the host who created this room (Start Game / Play Again), OR
+      //  - you're joining a lobby that isn't full yet and you're not already in it, OR
+      //  - you're already a recognized player in this room.
+      allow update: if request.auth != null && (
+        request.auth.uid == resource.data.hostId ||
+        (
+          !(request.auth.uid in resource.data.players) &&
+          resource.data.status == 'lobby' &&
+          request.resource.data.players.size() <= 3
+        ) ||
+        (request.auth.uid in resource.data.players)
+      );
+
+      allow delete: if false;
+    }
+  }
+}
+
+// NOTE on trust model:
+// This is a client-only (serverless) game meant for casual play among friends.
+// Firestore rules stop random strangers from tampering, but they do NOT strictly
+// enforce turn order (e.g. "only the current player may guess") - that logic lives
+// in the client + a Firestore transaction. A technically curious player could also
+// open browser dev tools and read the secret word straight out of the synced
+// document before it's guessed. For a private game with people you trust, this is
+// a fine trade-off. Fully closing both gaps would require a real backend
+// (e.g. Cloud Functions) to broker every guess server-side.

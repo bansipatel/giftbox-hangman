@@ -1,0 +1,825 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gift Box Balloon Hangman</title>
+<style>
+  :root {
+    --bg1: #2b1f4a;
+    --bg2: #4a2f6b;
+    --panel: rgba(255,255,255,0.08);
+    --panel-border: rgba(255,255,255,0.18);
+    --accent: #ffd166;
+    --text: #fdf6ec;
+    --muted: #cbb9e0;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: "Segoe UI", Verdana, Arial, sans-serif;
+    background: radial-gradient(circle at 50% 0%, var(--bg2), var(--bg1) 70%);
+    color: var(--text);
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 20px;
+  }
+  .screen { width: 100%; max-width: 900px; }
+  h1 {
+    text-align: center;
+    font-size: 2rem;
+    margin-bottom: 4px;
+    text-shadow: 0 2px 8px rgba(0,0,0,0.35);
+  }
+  .subtitle { text-align: center; color: var(--muted); margin-bottom: 24px; }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 16px;
+    padding: 28px;
+    backdrop-filter: blur(6px);
+  }
+  .stack { display: flex; flex-direction: column; gap: 14px; }
+  label { display: flex; flex-direction: column; gap: 6px; font-size: 0.95rem; color: var(--muted); }
+  input[type="text"] {
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--panel-border);
+    background: rgba(255,255,255,0.08);
+    color: var(--text);
+    font-size: 1rem;
+  }
+  input::placeholder { color: rgba(255,255,255,0.4); }
+  button {
+    cursor: pointer;
+    font-family: inherit;
+    font-weight: 600;
+    border: none;
+    border-radius: 10px;
+    transition: transform 0.08s ease, filter 0.15s ease;
+  }
+  button:active { transform: scale(0.97); }
+  button:disabled { opacity: 0.35; cursor: default; }
+  .primary-btn {
+    display: block;
+    width: 100%;
+    padding: 14px;
+    font-size: 1.1rem;
+    background: linear-gradient(135deg, var(--accent), #ff9f6b);
+    color: #2b1f4a;
+  }
+  .primary-btn:hover:not(:disabled) { filter: brightness(1.08); }
+  .ghost-btn {
+    padding: 12px;
+    background: rgba(255,255,255,0.08);
+    color: var(--text);
+    border: 1px solid var(--panel-border);
+  }
+  .ghost-btn:hover:not(:disabled) { background: rgba(255,255,255,0.16); }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; }
+  .row > * { flex: 1 1 200px; }
+
+  .error-box {
+    background: rgba(255,110,110,0.15);
+    border: 1px solid #ff6e6e;
+    color: #ffdada;
+    padding: 10px 14px;
+    border-radius: 10px;
+    margin-bottom: 14px;
+    font-size: 0.9rem;
+  }
+
+  .code-display {
+    text-align: center;
+    font-size: 2.4rem;
+    letter-spacing: 0.25em;
+    font-weight: 800;
+    color: var(--accent);
+    background: rgba(0,0,0,0.2);
+    border-radius: 12px;
+    padding: 14px;
+    margin: 10px 0 18px;
+  }
+  .join-hint { text-align: center; color: var(--muted); font-size: 0.9rem; margin-bottom: 20px; }
+
+  .players-row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 18px; }
+  .player-chip {
+    flex: 1 1 auto;
+    text-align: center;
+    padding: 10px 8px;
+    border-radius: 10px;
+    background: rgba(255,255,255,0.06);
+    border: 2px solid transparent;
+    color: var(--muted);
+    font-weight: 600;
+    font-size: 0.9rem;
+    transition: all 0.2s ease;
+  }
+  .player-chip.active {
+    background: rgba(255,209,102,0.18);
+    border-color: var(--accent);
+    color: var(--accent);
+    transform: translateY(-2px);
+  }
+  .player-chip.empty { opacity: 0.4; font-style: italic; }
+
+  .game-top { display: flex; gap: 24px; flex-wrap: wrap; align-items: flex-start; justify-content: center; }
+  .scene-wrap { flex: 0 0 320px; display: flex; justify-content: center; }
+  .info-wrap { flex: 1 1 320px; min-width: 280px; }
+
+  .word-board {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: center;
+    margin: 18px 0 22px;
+    min-height: 46px;
+  }
+  .letter-slot {
+    width: 30px;
+    height: 40px;
+    border-bottom: 3px solid var(--accent);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.4rem;
+    font-weight: 700;
+    text-transform: uppercase;
+  }
+  .letter-slot.space { border-bottom: none; width: 18px; }
+
+  .keyboard {
+    display: grid;
+    grid-template-columns: repeat(9, 1fr);
+    gap: 6px;
+    max-width: 480px;
+    margin: 0 auto 18px;
+  }
+  .key {
+    padding: 10px 0;
+    background: rgba(255,255,255,0.1);
+    color: var(--text);
+    border: 1px solid var(--panel-border);
+    font-size: 1rem;
+    border-radius: 8px;
+  }
+  .key:hover:not(:disabled) { background: rgba(255,255,255,0.22); }
+  .key.correct { background: rgba(120, 220, 150, 0.35); border-color: #78dc96; }
+  .key.wrong { background: rgba(255, 110, 110, 0.35); border-color: #ff6e6e; }
+
+  .word-guess-row { display: flex; gap: 8px; max-width: 480px; margin: 0 auto 18px; }
+  .word-guess-row input { flex: 1; }
+  .word-guess-row button { flex: 0 0 auto; padding: 10px 16px; background: rgba(255,255,255,0.14); color: var(--text); border: 1px solid var(--panel-border); }
+
+  .status-line { text-align: center; margin-top: 6px; color: var(--muted); font-size: 0.95rem; }
+  .turn-banner {
+    text-align: center;
+    font-size: 1.1rem;
+    font-weight: 700;
+    margin-bottom: 14px;
+    color: var(--accent);
+  }
+  .wrong-count { color: var(--accent); font-weight: 700; }
+
+  .log-box {
+    margin-top: 16px;
+    max-height: 140px;
+    overflow-y: auto;
+    background: rgba(0,0,0,0.18);
+    border-radius: 10px;
+    padding: 10px 14px;
+    font-size: 0.85rem;
+    color: var(--muted);
+  }
+  .log-box div { padding: 2px 0; }
+
+  svg { display: block; max-width: 100%; height: auto; }
+  .balloon { transition: opacity 0.25s ease; transform-origin: center; }
+  .balloon.popped { opacity: 0; }
+  .pop-burst { opacity: 0; transform-origin: center; }
+  .pop-burst.show { animation: burst 0.45s ease-out forwards; }
+  @keyframes burst {
+    0% { opacity: 1; transform: scale(0.4); }
+    100% { opacity: 0; transform: scale(1.6); }
+  }
+  .string { stroke: rgba(255,255,255,0.5); stroke-width: 1.5; }
+  #giftLid { transition: transform 0.5s ease; transform-origin: 60px 92px; }
+  .box-opened #giftLid { transform: translateY(-14px) rotate(-8deg); }
+
+  .end-overlay {
+    position: fixed; inset: 0; background: rgba(20,10,40,0.82);
+    display: flex; align-items: center; justify-content: center; padding: 20px;
+  }
+  .end-card {
+    background: var(--panel); border: 1px solid var(--panel-border);
+    border-radius: 18px; padding: 36px; text-align: center; max-width: 480px;
+  }
+  .end-card h2 { font-size: 1.8rem; margin-bottom: 10px; }
+  .end-card .answer { font-size: 1.3rem; font-weight: 700; color: var(--accent); margin: 14px 0 22px; }
+  .confetti-piece { position: absolute; top: -10px; width: 8px; height: 14px; opacity: 0.9; animation: fall linear forwards; }
+  @keyframes fall { to { transform: translateY(420px) rotate(360deg); opacity: 0; } }
+  #confettiLayer { position: relative; height: 0; overflow: visible; }
+
+  .hidden { display: none !important; }
+  .back-link { display: block; text-align: center; margin-top: 14px; color: var(--muted); background: none; border: none; text-decoration: underline; }
+</style>
+</head>
+<body>
+
+<div class="screen">
+  <h1>🎁 Gift Box Balloon Hangman</h1>
+  <div class="subtitle">3 players, 3 devices &middot; guess the word before all the balloons pop!</div>
+
+  <!-- LANDING -->
+  <div id="landingScreen" class="card">
+    <div id="landingError"></div>
+    <div class="stack">
+      <button class="primary-btn" id="hostBtn">Host on This Screen</button>
+      <button class="ghost-btn" id="showJoinBtn">Join a Game with a Code</button>
+    </div>
+  </div>
+
+  <!-- JOIN FORM -->
+  <div id="joinFormScreen" class="card hidden">
+    <div id="joinError"></div>
+    <div class="stack">
+      <label>Room Code
+        <input type="text" id="joinCode" placeholder="e.g. K7QXM" maxlength="6" style="text-transform:uppercase">
+      </label>
+      <label>Your Name
+        <input type="text" id="joinName" placeholder="Your name" maxlength="16">
+      </label>
+      <button class="primary-btn" id="joinSubmitBtn">Join Game</button>
+      <button class="back-link" id="backToLandingBtn">&larr; back</button>
+    </div>
+  </div>
+
+  <!-- HOST SCREEN -->
+  <div id="hostScreen" class="card hidden">
+    <div id="hostLobbyPanel">
+      <div class="join-hint">Have players open this page on their own phone/laptop and tap "Join a Game"</div>
+      <div class="code-display" id="hostCodeDisplay">-----</div>
+      <div class="players-row" id="hostPlayersRow"></div>
+      <button class="primary-btn" id="startGameBtn">Start Game</button>
+    </div>
+
+    <div id="hostPlayPanel" class="hidden">
+      <div class="players-row" id="hostPlayersRowPlay"></div>
+      <div class="game-top">
+        <div class="scene-wrap">
+          <svg id="scene" viewBox="0 0 220 260" width="280" height="320">
+            <line class="string" x1="60" y1="150" x2="35" y2="70"></line>
+            <line class="string" x1="90" y1="150" x2="75" y2="55"></line>
+            <line class="string" x1="110" y1="150" x2="110" y2="45"></line>
+            <line class="string" x1="130" y1="150" x2="145" y2="55"></line>
+            <line class="string" x1="150" y1="150" x2="180" y2="65"></line>
+            <line class="string" x1="100" y1="150" x2="110" y2="90"></line>
+            <g id="giftGroup">
+              <rect x="45" y="150" width="120" height="90" rx="6" fill="#e05263"></rect>
+              <rect x="45" y="150" width="120" height="22" fill="#c23a4d"></rect>
+              <rect x="97" y="150" width="16" height="90" fill="#ffd166"></rect>
+              <rect x="45" y="163" width="120" height="16" fill="#ffd166"></rect>
+              <g id="giftLid">
+                <ellipse cx="70" cy="150" rx="16" ry="12" fill="#ff8fa3"></ellipse>
+                <ellipse cx="140" cy="150" rx="16" ry="12" fill="#ff8fa3"></ellipse>
+                <circle cx="105" cy="148" r="12" fill="#ffd166"></circle>
+              </g>
+            </g>
+            <g id="balloon0"><ellipse class="balloon" cx="35" cy="55" rx="22" ry="27" fill="#ff6b6b"></ellipse><circle class="pop-burst" id="burst0" cx="35" cy="55" r="26" fill="none" stroke="#ff6b6b" stroke-width="4"></circle></g>
+            <g id="balloon1"><ellipse class="balloon" cx="75" cy="40" rx="22" ry="27" fill="#4ecdc4"></ellipse><circle class="pop-burst" id="burst1" cx="75" cy="40" r="26" fill="none" stroke="#4ecdc4" stroke-width="4"></circle></g>
+            <g id="balloon2"><ellipse class="balloon" cx="110" cy="30" rx="22" ry="27" fill="#ffd166"></ellipse><circle class="pop-burst" id="burst2" cx="110" cy="30" r="26" fill="none" stroke="#ffd166" stroke-width="4"></circle></g>
+            <g id="balloon3"><ellipse class="balloon" cx="145" cy="40" rx="22" ry="27" fill="#a29bfe"></ellipse><circle class="pop-burst" id="burst3" cx="145" cy="40" r="26" fill="none" stroke="#a29bfe" stroke-width="4"></circle></g>
+            <g id="balloon4"><ellipse class="balloon" cx="180" cy="50" rx="22" ry="27" fill="#ff9f6b"></ellipse><circle class="pop-burst" id="burst4" cx="180" cy="50" r="26" fill="none" stroke="#ff9f6b" stroke-width="4"></circle></g>
+            <g id="balloon5"><ellipse class="balloon" cx="110" cy="75" rx="18" ry="22" fill="#78dc96"></ellipse><circle class="pop-burst" id="burst5" cx="110" cy="75" r="22" fill="none" stroke="#78dc96" stroke-width="4"></circle></g>
+          </svg>
+        </div>
+        <div class="info-wrap">
+          <div class="word-board" id="hostWordBoard"></div>
+          <div class="status-line">Balloons popped: <span class="wrong-count" id="hostWrongCount">0</span> / 6</div>
+          <div class="log-box" id="hostLog"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PLAYER SCREEN -->
+  <div id="playerScreen" class="card hidden">
+    <div class="players-row" id="playerPlayersRow"></div>
+    <div id="playerLobbyMsg" class="status-line"></div>
+
+    <div id="playerPlayPanel" class="hidden">
+      <div class="turn-banner" id="turnBanner"></div>
+      <div class="word-board" id="playerWordBoard"></div>
+      <div class="keyboard" id="keyboard"></div>
+      <div class="word-guess-row">
+        <input type="text" id="wordGuessInput" placeholder="Guess the whole word/phrase">
+        <button class="ghost-btn" id="wordGuessBtn">Guess It</button>
+      </div>
+      <div class="status-line">Balloons popped: <span class="wrong-count" id="playerWrongCount">0</span> / 6</div>
+      <div id="playerActionError"></div>
+    </div>
+  </div>
+</div>
+
+<div id="endOverlay" class="end-overlay hidden">
+  <div id="confettiLayer"></div>
+  <div class="end-card">
+    <h2 id="endTitle"></h2>
+    <div id="endMessage"></div>
+    <div class="answer" id="endAnswer"></div>
+    <div id="endHostControls"></div>
+    <div id="endPlayerNote" class="status-line"></div>
+  </div>
+</div>
+
+<script type="module">
+import { firebaseConfig } from './firebase-config.js';
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import {
+  getFirestore, doc, setDoc, getDoc, updateDoc, onSnapshot, runTransaction, serverTimestamp
+} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import {
+  getAuth, signInAnonymously, onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+const auth = getAuth(app);
+
+const MAX_WRONG = 6;
+const MAX_PLAYERS = 3;
+const MAX_LOG = 8;
+const CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // no 0/O/1/I/L
+
+const WORD_BANK = [
+  "sunshine", "friendship", "adventure", "campfire", "rainbow arc",
+  "butterfly", "gratitude", "kindness matters", "harmony", "discovery",
+  "curiosity", "wonderful", "together", "snowflake", "mountain trail",
+  "treasure map", "laughter", "sandcastle", "shooting star", "ocean breeze",
+  "garden party", "movie night", "game night", "road trip", "picnic basket",
+  "birthday cake", "bubble bath", "puzzle piece", "paper airplane", "bicycle ride",
+  "starlight", "waterfall", "blueberry", "watermelon", "pancakes",
+  "backpack trip", "family reunion", "cozy blanket", "campout", "hopscotch",
+  "lighthouse", "seashell", "raindrops", "meadowlark", "orchestra",
+  "telescope", "volcano", "dinosaur bones", "chocolate chip", "board games",
+];
+
+let myUid = null;
+let role = null;          // 'host' | 'player'
+let roomCode = null;
+let unsubscribe = null;
+let lastRenderedStatus = null;
+
+const el = (id) => document.getElementById(id);
+
+function showScreen(id) {
+  ["landingScreen", "joinFormScreen", "hostScreen", "playerScreen"].forEach((s) => {
+    el(s).classList.toggle("hidden", s !== id);
+  });
+}
+
+function showError(containerId, msg) {
+  const c = el(containerId);
+  if (!msg) { c.innerHTML = ""; return; }
+  c.innerHTML = `<div class="error-box">${msg}</div>`;
+}
+
+function randomCode() {
+  let s = "";
+  for (let i = 0; i < 5; i++) s += CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)];
+  return s;
+}
+
+function appendLog(currentLog, msg) {
+  const next = [...(currentLog || []), msg];
+  return next.length > MAX_LOG ? next.slice(-MAX_LOG) : next;
+}
+
+function pickWord(avoid) {
+  const choices = WORD_BANK.filter((w) => w !== avoid);
+  const pool = choices.length ? choices : WORD_BANK;
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
+function isGuessable(ch) { return /[a-z]/i.test(ch); }
+
+function maskedBoard(word, guessedLetters) {
+  const guessed = new Set(guessedLetters || []);
+  return (word || "").split("").map((ch) => {
+    if (ch === " ") return " ";
+    if (!isGuessable(ch)) return ch;
+    return guessed.has(ch.toLowerCase()) ? ch : "_";
+  });
+}
+
+function isSolved(word, guessedLetters) {
+  const guessed = new Set(guessedLetters || []);
+  return (word || "").split("").every((ch) => !isGuessable(ch) || guessed.has(ch.toLowerCase()));
+}
+
+function renderWordBoard(container, word, guessedLetters) {
+  container.innerHTML = "";
+  maskedBoard(word, guessedLetters).forEach((ch) => {
+    const slot = document.createElement("div");
+    slot.className = "letter-slot" + (ch === " " ? " space" : "");
+    if (ch !== " " && ch !== "_") slot.textContent = ch;
+    container.appendChild(slot);
+  });
+}
+
+function renderPlayersRow(container, order, players, currentIdx, status) {
+  container.innerHTML = "";
+  for (let i = 0; i < MAX_PLAYERS; i++) {
+    const uid = order[i];
+    const chip = document.createElement("div");
+    if (uid && players[uid]) {
+      const isTurn = status === "playing" && i === currentIdx;
+      chip.className = "player-chip" + (isTurn ? " active" : "");
+      chip.textContent = players[uid].name + (isTurn ? " (guessing)" : "");
+    } else {
+      chip.className = "player-chip empty";
+      chip.textContent = "waiting for player " + (i + 1) + "...";
+    }
+    container.appendChild(chip);
+  }
+}
+
+function launchConfetti() {
+  const layer = el("confettiLayer");
+  layer.innerHTML = "";
+  const colors = ["#ff6b6b", "#4ecdc4", "#ffd166", "#a29bfe", "#78dc96", "#ff9f6b"];
+  for (let i = 0; i < 60; i++) {
+    const piece = document.createElement("div");
+    piece.className = "confetti-piece";
+    piece.style.left = Math.random() * 100 + "%";
+    piece.style.background = colors[i % colors.length];
+    piece.style.animationDuration = (1.2 + Math.random() * 1.2) + "s";
+    piece.style.animationDelay = (Math.random() * 0.6) + "s";
+    layer.appendChild(piece);
+  }
+}
+
+function syncBalloons(wrongCount) {
+  for (let i = 0; i < MAX_WRONG; i++) {
+    const group = el("balloon" + i);
+    const burst = el("burst" + i);
+    if (i < wrongCount) {
+      group.querySelector(".balloon").classList.add("popped");
+      burst.classList.add("show");
+    } else {
+      group.querySelector(".balloon").classList.remove("popped");
+      burst.classList.remove("show");
+    }
+  }
+}
+
+function showEndOverlay(data) {
+  const won = data.status === "won";
+  el("endTitle").textContent = won ? "🎉 The Gift Box Opens!" : "🎈 All the Balloons Popped!";
+  el("endMessage").textContent = won
+    ? "Solved together before the balloons ran out!"
+    : "The gift box stayed on the ground this time.";
+  el("endAnswer").textContent = "The answer was: " + data.word.toUpperCase();
+  el("scene") && document.getElementById("scene").classList.toggle("box-opened", won);
+  if (won) launchConfetti();
+
+  const hostControls = el("endHostControls");
+  const playerNote = el("endPlayerNote");
+  if (role === "host") {
+    hostControls.innerHTML = `<button class="primary-btn" id="playAgainOverlayBtn">Play Again</button>`;
+    playerNote.textContent = "";
+    el("playAgainOverlayBtn").addEventListener("click", () => {
+      el("endOverlay").classList.add("hidden");
+      startRound(data.word);
+    });
+  } else {
+    hostControls.innerHTML = "";
+    playerNote.textContent = "Waiting for the host to start a new round...";
+  }
+  el("endOverlay").classList.remove("hidden");
+}
+
+function hideEndOverlay() {
+  el("endOverlay").classList.add("hidden");
+}
+
+// ---------- Firestore actions ----------
+
+async function createRoom() {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const code = randomCode();
+    const ref = doc(db, "rooms", code);
+    const snap = await getDoc(ref);
+    if (snap.exists()) continue;
+    await setDoc(ref, {
+      status: "lobby",
+      hostId: myUid,
+      players: {},
+      order: [],
+      currentIdx: 0,
+      word: "",
+      guessedLetters: [],
+      wrongCount: 0,
+      log: [],
+      createdAt: serverTimestamp(),
+    });
+    return code;
+  }
+  throw new Error("Could not allocate a room code, please try again.");
+}
+
+async function startRound(previousWord) {
+  const ref = doc(db, "rooms", roomCode);
+  const word = pickWord(previousWord);
+  await updateDoc(ref, {
+    status: "playing",
+    word,
+    guessedLetters: [],
+    wrongCount: 0,
+    currentIdx: 0,
+    log: ["New round started! Guess a letter or the whole word/phrase."],
+  });
+}
+
+async function joinRoom(code, name) {
+  const ref = doc(db, "rooms", code);
+  await runTransaction(db, async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists()) throw new Error("Room not found. Check the code.");
+    const data = snap.data();
+    if (data.players[myUid]) return; // already joined, just resume
+    if (data.status !== "lobby") throw new Error("This game has already started.");
+    const order = data.order || [];
+    if (order.length >= MAX_PLAYERS) throw new Error("Room is full (3 players max).");
+    const players = { ...data.players, [myUid]: { name, seat: order.length } };
+    const newOrder = [...order, myUid];
+    tx.update(ref, {
+      players,
+      order: newOrder,
+      log: appendLog(data.log, `${name} joined the game.`),
+    });
+  });
+}
+
+async function guessLetter(letter) {
+  const ref = doc(db, "rooms", roomCode);
+  showError("playerActionError", "");
+  try {
+    await runTransaction(db, async (tx) => {
+      const snap = await tx.get(ref);
+      const data = snap.data();
+      if (data.status !== "playing") throw new Error("The round isn't active right now.");
+      const currentUid = data.order[data.currentIdx];
+      if (currentUid !== myUid) throw new Error("It's not your turn.");
+      if ((data.guessedLetters || []).includes(letter)) throw new Error("Already guessed.");
+
+      const name = data.players[myUid].name;
+      const guessedLetters = [...data.guessedLetters, letter];
+      const correct = data.word.toLowerCase().includes(letter);
+      let wrongCount = data.wrongCount + (correct ? 0 : 1);
+      let log = appendLog(data.log, `${name} guessed '${letter.toUpperCase()}' — ${correct ? "correct!" : "wrong, a balloon popped!"}`);
+
+      let status = data.status;
+      let currentIdx = data.currentIdx;
+      if (isSolved(data.word, guessedLetters)) {
+        status = "won";
+      } else if (wrongCount >= MAX_WRONG) {
+        status = "lost";
+      } else {
+        currentIdx = (data.currentIdx + 1) % data.order.length;
+      }
+      tx.update(ref, { guessedLetters, wrongCount, log, status, currentIdx });
+    });
+  } catch (e) {
+    showError("playerActionError", e.message);
+  }
+}
+
+async function guessWord(guess) {
+  const ref = doc(db, "rooms", roomCode);
+  showError("playerActionError", "");
+  try {
+    await runTransaction(db, async (tx) => {
+      const snap = await tx.get(ref);
+      const data = snap.data();
+      if (data.status !== "playing") throw new Error("The round isn't active right now.");
+      const currentUid = data.order[data.currentIdx];
+      if (currentUid !== myUid) throw new Error("It's not your turn.");
+      if (!guess.trim()) throw new Error("Enter a guess first.");
+
+      const name = data.players[myUid].name;
+      const correct = guess.trim().toLowerCase() === data.word.toLowerCase();
+      let guessedLetters = data.guessedLetters;
+      let wrongCount = data.wrongCount;
+      let log;
+      let status = data.status;
+      let currentIdx = data.currentIdx;
+
+      if (correct) {
+        guessedLetters = Array.from(new Set(data.word.toLowerCase().split("").filter(isGuessable)));
+        log = appendLog(data.log, `${name} guessed the whole thing — correct!`);
+        status = "won";
+      } else {
+        wrongCount += 1;
+        log = appendLog(data.log, `${name} guessed the whole thing — not quite — a balloon popped!`);
+        if (wrongCount >= MAX_WRONG) {
+          status = "lost";
+        } else {
+          currentIdx = (data.currentIdx + 1) % data.order.length;
+        }
+      }
+      tx.update(ref, { guessedLetters, wrongCount, log, status, currentIdx });
+    });
+  } catch (e) {
+    showError("playerActionError", e.message);
+  }
+}
+
+// ---------- Rendering ----------
+
+function renderHost(data) {
+  const lobby = data.status === "lobby";
+  el("hostLobbyPanel").classList.toggle("hidden", !lobby);
+  el("hostPlayPanel").classList.toggle("hidden", lobby);
+
+  if (lobby) {
+    el("hostCodeDisplay").textContent = roomCode;
+    renderPlayersRow(el("hostPlayersRow"), data.order, data.players, data.currentIdx, data.status);
+    el("startGameBtn").disabled = (data.order || []).length === 0;
+  } else {
+    renderPlayersRow(el("hostPlayersRowPlay"), data.order, data.players, data.currentIdx, data.status);
+    renderWordBoard(el("hostWordBoard"), data.word, data.guessedLetters);
+    el("hostWrongCount").textContent = data.wrongCount;
+    syncBalloons(data.wrongCount);
+    el("hostLog").innerHTML = (data.log || []).map((l) => `<div>${l}</div>`).join("");
+    el("hostLog").scrollTop = el("hostLog").scrollHeight;
+  }
+
+  if (data.status === "won" || data.status === "lost") {
+    if (lastRenderedStatus !== data.status) showEndOverlay(data);
+  } else {
+    hideEndOverlay();
+  }
+  lastRenderedStatus = data.status;
+}
+
+function renderPlayer(data) {
+  renderPlayersRow(el("playerPlayersRow"), data.order, data.players, data.currentIdx, data.status);
+
+  const inGame = data.status !== "lobby";
+  el("playerLobbyMsg").classList.toggle("hidden", inGame);
+  el("playerPlayPanel").classList.toggle("hidden", !inGame);
+
+  if (!inGame) {
+    el("playerLobbyMsg").textContent = "Waiting for the host to start the game...";
+  } else {
+    const myTurn = data.status === "playing" && data.order[data.currentIdx] === myUid;
+    const currentName = data.players[data.order[data.currentIdx]]?.name || "someone";
+    el("turnBanner").textContent = data.status === "playing"
+      ? (myTurn ? "Your turn! Pick a letter or guess the whole thing." : `Waiting for ${currentName}'s turn...`)
+      : "";
+    renderWordBoard(el("playerWordBoard"), data.word, data.guessedLetters);
+    el("playerWrongCount").textContent = data.wrongCount;
+    renderKeyboard(data.guessedLetters, data.word, myTurn);
+    el("wordGuessBtn").disabled = !myTurn;
+    el("wordGuessInput").disabled = !myTurn;
+  }
+
+  if (data.status === "won" || data.status === "lost") {
+    if (lastRenderedStatus !== data.status) showEndOverlay(data);
+  } else {
+    hideEndOverlay();
+  }
+  lastRenderedStatus = data.status;
+}
+
+function renderKeyboard(guessedLetters, word, myTurn) {
+  const kb = el("keyboard");
+  const guessed = new Set(guessedLetters || []);
+  kb.innerHTML = "";
+  "abcdefghijklmnopqrstuvwxyz".split("").forEach((ch) => {
+    const btn = document.createElement("button");
+    btn.className = "key";
+    btn.textContent = ch.toUpperCase();
+    if (guessed.has(ch)) {
+      btn.disabled = true;
+      btn.classList.add(word.toLowerCase().includes(ch) ? "correct" : "wrong");
+    } else if (!myTurn) {
+      btn.disabled = true;
+    }
+    btn.addEventListener("click", () => guessLetter(ch));
+    kb.appendChild(btn);
+  });
+}
+
+// ---------- Wiring / navigation ----------
+
+function subscribe(code, onData) {
+  if (unsubscribe) unsubscribe();
+  unsubscribe = onSnapshot(doc(db, "rooms", code), (snap) => {
+    if (snap.exists()) onData(snap.data());
+  });
+}
+
+el("hostBtn").addEventListener("click", async () => {
+  showError("landingError", "");
+  el("hostBtn").disabled = true;
+  try {
+    roomCode = await createRoom();
+    role = "host";
+    sessionStorage.setItem("giftbox_host_code", roomCode);
+    showScreen("hostScreen");
+    subscribe(roomCode, renderHost);
+  } catch (e) {
+    showError("landingError", e.message);
+  } finally {
+    el("hostBtn").disabled = false;
+  }
+});
+
+el("showJoinBtn").addEventListener("click", () => showScreen("joinFormScreen"));
+el("backToLandingBtn").addEventListener("click", () => showScreen("landingScreen"));
+
+el("joinSubmitBtn").addEventListener("click", async () => {
+  const code = el("joinCode").value.trim().toUpperCase();
+  const name = el("joinName").value.trim().slice(0, 16) || "Player";
+  if (!code) { showError("joinError", "Enter a room code."); return; }
+  showError("joinError", "");
+  el("joinSubmitBtn").disabled = true;
+  try {
+    await joinRoom(code, name);
+    roomCode = code;
+    role = "player";
+    localStorage.setItem("giftbox_player_room", roomCode);
+    showScreen("playerScreen");
+    subscribe(roomCode, renderPlayer);
+  } catch (e) {
+    showError("joinError", e.message);
+  } finally {
+    el("joinSubmitBtn").disabled = false;
+  }
+});
+
+el("startGameBtn").addEventListener("click", () => startRound(null));
+
+el("wordGuessBtn").addEventListener("click", () => {
+  const guess = el("wordGuessInput").value;
+  el("wordGuessInput").value = "";
+  guessWord(guess);
+});
+el("wordGuessInput").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") el("wordGuessBtn").click();
+});
+
+document.addEventListener("keydown", (e) => {
+  if (role !== "player") return;
+  if (el("playerPlayPanel").classList.contains("hidden")) return;
+  if (document.activeElement === el("wordGuessInput")) return;
+  const key = e.key.toLowerCase();
+  if (/^[a-z]$/.test(key)) guessLetter(key);
+});
+
+async function tryResume() {
+  const hostCode = sessionStorage.getItem("giftbox_host_code");
+  const playerCode = localStorage.getItem("giftbox_player_room");
+
+  if (hostCode) {
+    const snap = await getDoc(doc(db, "rooms", hostCode));
+    if (snap.exists()) {
+      roomCode = hostCode;
+      role = "host";
+      showScreen("hostScreen");
+      subscribe(roomCode, renderHost);
+      return;
+    }
+    sessionStorage.removeItem("giftbox_host_code");
+  }
+
+  if (playerCode) {
+    const snap = await getDoc(doc(db, "rooms", playerCode));
+    if (snap.exists() && snap.data().players[myUid]) {
+      roomCode = playerCode;
+      role = "player";
+      showScreen("playerScreen");
+      subscribe(roomCode, renderPlayer);
+      return;
+    }
+    localStorage.removeItem("giftbox_player_room");
+  }
+
+  showScreen("landingScreen");
+}
+
+onAuthStateChanged(auth, (user) => {
+  if (!user) return;
+  myUid = user.uid;
+  tryResume();
+});
+signInAnonymously(auth).catch((e) => {
+  showError("landingError", "Could not connect to Firebase: " + e.message);
+});
+</script>
+</body>
+</html>
